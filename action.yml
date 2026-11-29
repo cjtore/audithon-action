@@ -1,0 +1,105 @@
+name: 'Audithon Quality Gate'
+description: 'Audit a preview deploy (or existing audit) with Audithon and publish a GitHub Check Run + PR comment with runtime evidence.'
+author: 'Audithon'
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  api-key:
+    description: 'Audithon API key (aud_...). Required.'
+    required: true
+  target-url:
+    description: 'Preview deploy URL to audit (e.g. the deployment URL output from Vercel/Netlify).'
+    required: false
+    default: ''
+  audit-id:
+    description: 'Existing audit id to evaluate. Takes precedence over target-url.'
+    required: false
+    default: ''
+  min-score:
+    description: 'Minimum global Audithon Score (0-100) for the gate to pass.'
+    required: false
+    default: '75'
+  fail-on-secret-leak:
+    description: 'Fail when an exposed secret leak is detected.'
+    required: false
+    default: 'true'
+  fail-on-denial-of-wallet:
+    description: 'Fail when a Denial-of-Wallet exposure is detected.'
+    required: false
+    default: 'true'
+  fail-on-performance-regression:
+    description: 'Fail on severe performance regression.'
+    required: false
+    default: 'true'
+  wait-seconds:
+    description: 'Seconds to wait for the audit (max 90 per API call; the action keeps polling).'
+    required: false
+    default: '90'
+  audithon-url:
+    description: 'Audithon base URL.'
+    required: false
+    default: 'https://audithon.dev'
+  github-token:
+    description: 'GitHub token with checks:write and pull-requests:write (usually secrets.GITHUB_TOKEN).'
+    required: false
+    default: ''
+  check-name:
+    description: 'Name of the GitHub Check Run.'
+    required: false
+    default: 'Audithon Quality Gate'
+  comment-mode:
+    description: 'PR comment mode: auto (default, only on pull_request events), true, or false.'
+    required: false
+    default: 'auto'
+
+outputs:
+  audit-id:
+    description: 'Evaluated audit id.'
+    value: ${{ steps.gate.outputs.audit-id }}
+  score:
+    description: 'Global Audithon Score.'
+    value: ${{ steps.gate.outputs.score }}
+  passed:
+    description: 'true when the Quality Gate passed.'
+    value: ${{ steps.gate.outputs.passed }}
+  findings:
+    description: 'Total findings.'
+    value: ${{ steps.gate.outputs.findings }}
+  critical:
+    description: 'Critical findings.'
+    value: ${{ steps.gate.outputs.critical }}
+  high:
+    description: 'High findings.'
+    value: ${{ steps.gate.outputs.high }}
+  console-url:
+    description: 'Deep link to the audit in the Audithon console.'
+    value: ${{ steps.gate.outputs.console-url }}
+  report-url:
+    description: 'Markdown report URL (requires Audithon Pro).'
+    value: ${{ steps.gate.outputs.report-url }}
+  preview-url:
+    description: 'Audited preview deploy URL.'
+    value: ${{ steps.gate.outputs.preview-url }}
+
+runs:
+  using: composite
+  steps:
+    - id: gate
+      shell: bash
+      env:
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_TARGET_URL: ${{ inputs.target-url }}
+        INPUT_AUDIT_ID: ${{ inputs.audit-id }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_FAIL_SECRET: ${{ inputs.fail-on-secret-leak }}
+        INPUT_FAIL_DOW: ${{ inputs.fail-on-denial-of-wallet }}
+        INPUT_FAIL_PERF: ${{ inputs.fail-on-performance-regression }}
+        INPUT_WAIT: ${{ inputs.wait-seconds }}
+        INPUT_BASE_URL: ${{ inputs.audithon-url }}
+        INPUT_CHECK_NAME: ${{ inputs.check-name }}
+        INPUT_COMMENT_MODE: ${{ inputs.comment-mode }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"
